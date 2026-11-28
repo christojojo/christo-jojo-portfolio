@@ -49,33 +49,123 @@ export function useCinematicHeroMotion({ scopeRef, scrollProgressRef }) {
           const bottomBar = root.querySelector('[data-hero-bottom]')
 
           const splitInstances = []
-          const splitType = isDesktop ? 'lines,chars' : 'lines'
 
-          const line1Split = primaryLines[0]
-            ? SplitText.create(primaryLines[0], {
-              type: splitType,
-              mask: 'lines',
-              aria: 'none',
-            })
-            : null
-          const accentSplit = accentLine
-            ? SplitText.create(accentLine, {
-              type: splitType,
-              mask: 'lines',
-              aria: 'none',
-            })
-            : null
-          const line3Split = primaryLines[1]
-            ? SplitText.create(primaryLines[1], {
-              type: splitType,
-              mask: 'lines',
-              aria: 'none',
-            })
-            : null
+          const line1Split =
+            isDesktop && primaryLines[0]
+              ? SplitText.create(primaryLines[0], {
+                  type: 'lines,chars',
+                  mask: 'lines',
+                  aria: 'none',
+                })
+              : null
+          const accentSplit =
+            isDesktop && accentLine
+              ? SplitText.create(accentLine, {
+                  type: 'lines,chars',
+                  mask: 'lines',
+                  aria: 'none',
+                })
+              : null
+          const line3Split =
+            isDesktop && primaryLines[1]
+              ? SplitText.create(primaryLines[1], {
+                  type: 'lines,chars',
+                  mask: 'lines',
+                  aria: 'none',
+                })
+              : null
 
           if (line1Split) splitInstances.push(line1Split)
           if (accentSplit) splitInstances.push(accentSplit)
           if (line3Split) splitInstances.push(line3Split)
+
+          // ScrollTrigger hero exit initialized before entrance .from() style writes to avoid forced reflow
+          let scrollTl = null
+          if (heroSection) {
+            scrollTl = gsap.timeline({
+              scrollTrigger: {
+                trigger: heroSection,
+                start: 'top top',
+                end: isDesktop ? '+=55%' : 'bottom top',
+                pin: isDesktop,
+                anticipatePin: isDesktop ? 1 : 0,
+                scrub: isDesktop ? 0.85 : 0.45,
+                invalidateOnRefresh: isDesktop,
+                onUpdate: (self) => {
+                  if (scrollProgressRef) {
+                    scrollProgressRef.current = self.progress
+                  }
+                },
+              },
+            })
+
+            if (headline) {
+              scrollTl.to(
+                headline,
+                {
+                  scale: isDesktop ? 0.92 : 0.96,
+                  y: isDesktop ? -44 : -20,
+                  opacity: isDesktop ? 0.14 : 0.4,
+                  transformOrigin: 'left center',
+                  ease: 'none',
+                  immediateRender: false,
+                },
+                0,
+              )
+            }
+
+            if (eyebrowWrap) {
+              scrollTl.to(
+                eyebrowWrap,
+                {
+                  y: isDesktop ? -24 : -12,
+                  opacity: 0,
+                  ease: 'none',
+                  immediateRender: false,
+                },
+                0,
+              )
+            }
+
+            if (stage) {
+              scrollTl.to(
+                stage,
+                {
+                  y: isDesktop ? -28 : -14,
+                  opacity: isDesktop ? 0.25 : 0.55,
+                  ease: 'none',
+                  immediateRender: false,
+                },
+                0,
+              )
+            }
+
+            if (bottomBar) {
+              scrollTl.to(
+                bottomBar,
+                {
+                  y: isDesktop ? -22 : -10,
+                  opacity: isDesktop ? 0 : 0.35,
+                  ease: 'none',
+                  immediateRender: false,
+                },
+                0,
+              )
+            }
+
+            if (scrollWrap) {
+              scrollTl.to(
+                scrollWrap,
+                {
+                  opacity: 0,
+                  y: -10,
+                  ease: 'none',
+                  immediateRender: false,
+                },
+                0,
+              )
+            }
+          }
 
           // Coordinated entrance timeline
           const tl = gsap.timeline({
@@ -147,13 +237,19 @@ export function useCinematicHeroMotion({ scopeRef, scrollProgressRef }) {
           // 3. Main headline masked line/character reveal
           const line1Targets = isDesktop
             ? line1Split?.chars
-            : line1Split?.lines
+            : primaryLines[0]
+              ? [primaryLines[0]]
+              : []
           const accentTargets = isDesktop
             ? accentSplit?.chars
-            : accentSplit?.lines
+            : accentLine
+              ? [accentLine]
+              : []
           const line3Targets = isDesktop
             ? line3Split?.chars
-            : line3Split?.lines
+            : primaryLines[1]
+              ? [primaryLines[1]]
+              : []
 
           if (line1Targets?.length) {
             tl.from(
@@ -282,100 +378,14 @@ export function useCinematicHeroMotion({ scopeRef, scrollProgressRef }) {
             })
           }
 
-          // ScrollTrigger hero exit (native scroll, no hijacking)
-          let scrollTl = null
-          if (heroSection) {
-            scrollTl = gsap.timeline({
-              scrollTrigger: {
-                trigger: heroSection,
-                start: 'top top',
-                end: isDesktop ? '+=55%' : 'bottom top',
-                pin: isDesktop,
-                anticipatePin: isDesktop ? 1 : 0,
-                scrub: isDesktop ? 0.85 : 0.45,
-                invalidateOnRefresh: isDesktop,
-                onUpdate: (self) => {
-                  if (scrollProgressRef) {
-                    scrollProgressRef.current = self.progress
-                  }
-                },
-              },
-            })
-
-            if (headline) {
-              scrollTl.to(
-                headline,
-                {
-                  scale: isDesktop ? 0.92 : 0.96,
-                  y: isDesktop ? -44 : -20,
-                  opacity: isDesktop ? 0.14 : 0.4,
-                  transformOrigin: 'left center',
-                  ease: 'none',
-                  immediateRender: false,
-                },
-                0,
-              )
-            }
-
-            if (eyebrowWrap) {
-              scrollTl.to(
-                eyebrowWrap,
-                {
-                  y: isDesktop ? -24 : -12,
-                  opacity: 0,
-                  ease: 'none',
-                  immediateRender: false,
-                },
-                0,
-              )
-            }
-
-            if (stage) {
-              scrollTl.to(
-                stage,
-                {
-                  y: isDesktop ? -28 : -14,
-                  opacity: isDesktop ? 0.25 : 0.55,
-                  ease: 'none',
-                  immediateRender: false,
-                },
-                0,
-              )
-            }
-
-            if (bottomBar) {
-              scrollTl.to(
-                bottomBar,
-                {
-                  y: isDesktop ? -22 : -10,
-                  opacity: isDesktop ? 0 : 0.35,
-                  ease: 'none',
-                  immediateRender: false,
-                },
-                0,
-              )
-            }
-
-            if (scrollWrap) {
-              scrollTl.to(
-                scrollWrap,
-                {
-                  opacity: 0,
-                  y: -10,
-                  ease: 'none',
-                  immediateRender: false,
-                },
-                0,
-              )
-            }
-          }
-
           let disposed = false
-          document.fonts?.ready?.then(() => {
-            if (!disposed && window.scrollY <= 4) {
-              ScrollTrigger.refresh()
-            }
-          })
+          if (isDesktop) {
+            document.fonts?.ready?.then(() => {
+              if (!disposed && window.scrollY <= 4) {
+                ScrollTrigger.refresh()
+              }
+            })
+          }
 
           return () => {
             disposed = true

@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { Image as ImageIcon } from 'lucide-react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 import portraitFallback from '../assets/christo-portrait.jpg'
 import portrait480Webp from '../assets/christo-portrait-480.webp'
 import portrait760Webp from '../assets/christo-portrait-760.webp'
@@ -17,11 +18,12 @@ const FOCUS_AREAS = [
 
 export default function About() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -207,7 +209,7 @@ export default function About() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (

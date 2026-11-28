@@ -9,16 +9,34 @@ export default function Hero({ scrollProgressRef }) {
   useEffect(() => {
     let cancelled = false
     let timerId = null
+    let idleId = null
+    const isCompact =
+      typeof window !== 'undefined' && window.innerWidth < 768
+
+    const mount = () => {
+      if (!cancelled) setMountScene(true)
+    }
+
     const rafId = window.requestAnimationFrame(() => {
-      timerId = window.setTimeout(() => {
-        if (!cancelled) setMountScene(true)
-      }, 60)
+      if (isCompact && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(mount, { timeout: 350 })
+      } else {
+        timerId = window.setTimeout(mount, isCompact ? 220 : 60)
+      }
     })
+
+    window.addEventListener('touchstart', mount, { passive: true, once: true })
+    window.addEventListener('pointerdown', mount, { passive: true, once: true })
 
     return () => {
       cancelled = true
       window.cancelAnimationFrame(rafId)
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      }
       if (timerId !== null) window.clearTimeout(timerId)
+      window.removeEventListener('touchstart', mount)
+      window.removeEventListener('pointerdown', mount)
     }
   }, [])
   return (
@@ -76,17 +94,23 @@ export default function Hero({ scrollProgressRef }) {
             data-hero-headline
             className="font-display text-[clamp(2.05rem,8.8vw,3.75rem)] leading-[0.9] font-bold tracking-[-0.04em] text-foreground uppercase md:text-[clamp(3.25rem,6.4vw,7rem)]"
           >
-            <span data-hero-line className="block">
-              CREATING
+            <span className="block overflow-hidden">
+              <span data-hero-line className="block">
+                CREATING
+              </span>
             </span>
-            <span
-              data-hero-line-accent
-              className="block text-accent md:pl-[0.38em]"
-            >
-              DIGITAL
+            <span className="block overflow-hidden">
+              <span
+                data-hero-line-accent
+                className="block text-accent md:pl-[0.38em]"
+              >
+                DIGITAL
+              </span>
             </span>
-            <span data-hero-line className="block">
-              EXPERIENCES.
+            <span className="block overflow-hidden">
+              <span data-hero-line className="block">
+                EXPERIENCES.
+              </span>
             </span>
           </h1>
         </div>

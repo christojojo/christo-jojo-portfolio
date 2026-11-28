@@ -1,6 +1,5 @@
-import { Component, Suspense, useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import AbstractSculpture from './AbstractSculpture.jsx'
 
@@ -120,69 +119,106 @@ function WebGLContextGuard({ onContextLost, onContextRestored }) {
   return null
 }
 
-function StudioEnvironment() {
+const STUDIO_LIGHTS = [
+  {
+    type: 'rect',
+    color: '#ffffff',
+    intensity: 4.2,
+    position: [0, 4.5, 1.5],
+    rotation: [Math.PI / 2.2, 0, 0],
+    scale: [7, 1.8, 1],
+  },
+  {
+    type: 'rect',
+    color: '#e6edf5',
+    intensity: 3,
+    position: [-4.5, 2, 2.5],
+    rotation: [0, Math.PI / 3, 0],
+    scale: [3.2, 5.5, 1],
+  },
+  {
+    type: 'rect',
+    color: '#f5f7fa',
+    intensity: 2.4,
+    position: [4.5, 0.5, -1.5],
+    rotation: [0, -Math.PI / 2.2, 0],
+    scale: [2.2, 6, 1],
+  },
+  {
+    type: 'rect',
+    color: '#b6ff48',
+    intensity: 2.6,
+    position: [3.2, -2.6, -2.2],
+    rotation: [-Math.PI / 4, -Math.PI / 3, 0],
+    scale: [3.8, 1.1, 1],
+  },
+  {
+    type: 'ring',
+    color: '#b6ff48',
+    intensity: 1.1,
+    position: [-3.4, -3, 1.5],
+    rotation: [Math.PI / 3, Math.PI / 4, 0],
+    scale: [2, 2, 2],
+  },
+]
+
+function StudioEnvironment({ resolution = 256 }) {
+  const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
+
+  const envRT = useMemo(() => {
+    const virtualScene = new THREE.Scene()
+    virtualScene.background = new THREE.Color('#090909')
+
+    const rectGeo = new THREE.PlaneGeometry(1, 1)
+    const ringGeo = new THREE.RingGeometry(0.25, 0.5, 48)
+    const materials = []
+
+    for (const light of STUDIO_LIGHTS) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(light.color).multiplyScalar(light.intensity),
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      })
+      materials.push(mat)
+
+      const mesh = new THREE.Mesh(
+        light.type === 'ring' ? ringGeo : rectGeo,
+        mat,
+      )
+      mesh.position.set(...light.position)
+      mesh.rotation.set(...light.rotation)
+      mesh.scale.set(...light.scale)
+      virtualScene.add(mesh)
+    }
+
+    const cubeRT = new THREE.WebGLCubeRenderTarget(resolution, {
+      type: THREE.HalfFloatType,
+    })
+    const cubeCamera = new THREE.CubeCamera(0.1, 100, cubeRT)
+    cubeCamera.update(gl, virtualScene)
+
+    const pmrem = new THREE.PMREMGenerator(gl)
+    pmrem.compileCubemapShader()
+    const target = pmrem.fromCubemap(cubeRT.texture)
+
+    cubeRT.dispose()
+    rectGeo.dispose()
+    ringGeo.dispose()
+    materials.forEach((m) => m.dispose())
+    pmrem.dispose()
+
+    return target
+  }, [gl, resolution])
 
   useEffect(() => {
     invalidate()
-  }, [invalidate])
+    return () => {
+      envRT.dispose()
+    }
+  }, [envRT, invalidate])
 
-  return (
-    <Environment resolution={256} frames={1}>
-      {/* Deep near-black studio shell */}
-      <color attach="background" args={['#090909']} />
-
-      {/* Overhead crisp white softbox for liquid-chrome specular streaks */}
-      <Lightformer
-        form="rect"
-        intensity={4.2}
-        color="#ffffff"
-        position={[0, 4.5, 1.5]}
-        rotation={[Math.PI / 2.2, 0, 0]}
-        scale={[7, 1.8, 1]}
-      />
-
-      {/* Cool silver key panel on upper-left */}
-      <Lightformer
-        form="rect"
-        intensity={3}
-        color="#e6edf5"
-        position={[-4.5, 2, 2.5]}
-        rotation={[0, Math.PI / 3, 0]}
-        scale={[3.2, 5.5, 1]}
-      />
-
-      {/* Sculpting rim highlight on right */}
-      <Lightformer
-        form="rect"
-        intensity={2.4}
-        color="#f5f7fa"
-        position={[4.5, 0.5, -1.5]}
-        rotation={[0, -Math.PI / 2.2, 0]}
-        scale={[2.2, 6, 1]}
-      />
-
-      {/* Subtle electric-lime edge reflection strip */}
-      <Lightformer
-        form="rect"
-        intensity={2.6}
-        color="#b6ff48"
-        position={[3.2, -2.6, -2.2]}
-        rotation={[-Math.PI / 4, -Math.PI / 3, 0]}
-        scale={[3.8, 1.1, 1]}
-      />
-
-      {/* Faint secondary lime accent bounce */}
-      <Lightformer
-        form="ring"
-        intensity={1.1}
-        color="#b6ff48"
-        position={[-3.4, -3, 1.5]}
-        rotation={[Math.PI / 3, Math.PI / 4, 0]}
-        scale={2}
-      />
-    </Environment>
-  )
+  return <primitive object={envRT.texture} attach="environment" />
 }
 
 function SceneFrameController({ active, isCompactViewport }) {
@@ -194,43 +230,60 @@ function SceneFrameController({ active, isCompactViewport }) {
       return
     }
 
-    const frameIntervalMs = isCompactViewport ? 24 : 22
+    const frameIntervalMs = isCompactViewport ? 36 : 22
     let rafId = null
     let lastDrawTime = 0
+    let activeUntil = 0
     let running = true
 
-    const kick = () => {
+    const scheduleBurst = (durationMs) => {
       if (!running) return
       const now = performance.now()
-      if (now - lastDrawTime >= frameIntervalMs) {
-        lastDrawTime = now
-        invalidate()
-      }
-    }
+      activeUntil = Math.max(activeUntil, now + durationMs)
+      if (rafId !== null) return
 
-    window.addEventListener('pointermove', kick, { passive: true })
-    window.addEventListener('scroll', kick, { passive: true })
-
-    // Brief yield after Canvas mount so Hero hydration and LCP paint stay unblocked
-    const startTimer = window.setTimeout(() => {
-      const tick = (now) => {
+      const tick = (ts) => {
         if (!running) return
-        if (now - lastDrawTime >= frameIntervalMs) {
-          lastDrawTime = now
+        if (ts >= activeUntil) {
+          rafId = null
+          return
+        }
+        if (ts - lastDrawTime >= frameIntervalMs) {
+          lastDrawTime = ts
           invalidate()
         }
         rafId = window.requestAnimationFrame(tick)
       }
-      invalidate()
+
+      if (now - lastDrawTime >= frameIntervalMs) {
+        lastDrawTime = now
+        invalidate()
+      }
       rafId = window.requestAnimationFrame(tick)
-    }, 240)
+    }
+
+    const onPointerMove = () => scheduleBurst(900)
+    const onScrollOrTouch = () => scheduleBurst(750)
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('scroll', onScrollOrTouch, { passive: true })
+    window.addEventListener('touchstart', onScrollOrTouch, { passive: true })
+
+    // Brief yield after Canvas mount so Hero hydration and paint settle, then run entrance sweep cleanly and stop idle loop
+    const startTimer = window.setTimeout(
+      () => {
+        scheduleBurst(isCompactViewport ? 850 : 1450)
+      },
+      isCompactViewport ? 220 : 80,
+    )
 
     return () => {
       running = false
       window.clearTimeout(startTimer)
       if (rafId !== null) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('pointermove', kick)
-      window.removeEventListener('scroll', kick)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('scroll', onScrollOrTouch)
+      window.removeEventListener('touchstart', onScrollOrTouch)
     }
   }, [active, isCompactViewport, invalidate])
 
@@ -361,7 +414,7 @@ export default function HeroScene({ scrollProgressRef }) {
         ) : null}
         <Canvas
           frameloop="demand"
-          dpr={isCompactViewport ? [1.25, 2] : [1, 1.6]}
+          dpr={isCompactViewport ? [1, 1.75] : [1, 1.6]}
           camera={{ position: [0, 0, 4.15], fov: 36, near: 0.1, far: 30 }}
           gl={{
             antialias: true,
@@ -404,14 +457,13 @@ export default function HeroScene({ scrollProgressRef }) {
             color="#b6ff48"
           />
 
-          <Suspense fallback={null}>
-            <StudioEnvironment />
-            <AbstractSculpture
-              pointerRef={pointerRef}
-              scrollProgressRef={scrollProgressRef}
-              reducedMotion={reducedMotion}
-            />
-          </Suspense>
+          <StudioEnvironment resolution={isCompactViewport ? 192 : 256} />
+          <AbstractSculpture
+            pointerRef={pointerRef}
+            scrollProgressRef={scrollProgressRef}
+            reducedMotion={reducedMotion}
+            isCompactViewport={isCompactViewport}
+          />
         </Canvas>
       </CanvasErrorBoundary>
     </div>

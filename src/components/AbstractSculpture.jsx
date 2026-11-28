@@ -93,6 +93,7 @@ export default function AbstractSculpture({
   pointerRef,
   scrollProgressRef,
   reducedMotion = false,
+  isCompactViewport = false,
 }) {
   const scrollGroupRef = useRef(null)
   const motionGroupRef = useRef(null)
@@ -109,7 +110,7 @@ export default function AbstractSculpture({
       depthScale: 0.44,
       warpAmount: 0.085,
       phaseOffset: 0.25,
-      samples: 168,
+      samples: isCompactViewport ? 136 : 168,
     })
 
     const filamentCurve = createOrganicLoopCurve({
@@ -118,13 +119,13 @@ export default function AbstractSculpture({
       depthScale: 0.48,
       warpAmount: 0.11,
       phaseOffset: Math.PI * 0.55,
-      samples: 128,
+      samples: isCompactViewport ? 104 : 128,
     })
 
     const primary = createSculptedRibbonGeometry({
       curve: primaryCurve,
-      tubularSegments: 160,
-      radialSegments: 32,
+      tubularSegments: isCompactViewport ? 128 : 160,
+      radialSegments: isCompactViewport ? 24 : 32,
       baseRadius: 0.145,
       swellFrequency: 3,
       twistTurns: 3,
@@ -132,8 +133,8 @@ export default function AbstractSculpture({
 
     const filament = createSculptedRibbonGeometry({
       curve: filamentCurve,
-      tubularSegments: 120,
-      radialSegments: 22,
+      tubularSegments: isCompactViewport ? 96 : 120,
+      radialSegments: isCompactViewport ? 18 : 22,
       baseRadius: 0.042,
       swellFrequency: 4,
       twistTurns: 2,
@@ -143,7 +144,7 @@ export default function AbstractSculpture({
       primaryGeometry: primary,
       filamentGeometry: filament,
     }
-  }, [])
+  }, [isCompactViewport])
 
   useEffect(() => {
     return () => {
@@ -265,15 +266,24 @@ export default function AbstractSculpture({
           castShadow={false}
           receiveShadow={false}
         >
-          <meshPhysicalMaterial
-            color="#e7eaee"
-            metalness={1}
-            roughness={0.075}
-            clearcoat={1}
-            clearcoatRoughness={0.05}
-            reflectivity={1}
-            envMapIntensity={1.65}
-          />
+          {isCompactViewport ? (
+            <meshStandardMaterial
+              color="#eef1f5"
+              metalness={1}
+              roughness={0.07}
+              envMapIntensity={1.8}
+            />
+          ) : (
+            <meshPhysicalMaterial
+              color="#e7eaee"
+              metalness={1}
+              roughness={0.075}
+              clearcoat={1}
+              clearcoatRoughness={0.05}
+              reflectivity={1}
+              envMapIntensity={1.65}
+            />
+          )}
         </mesh>
 
         <mesh
@@ -283,15 +293,24 @@ export default function AbstractSculpture({
           castShadow={false}
           receiveShadow={false}
         >
-          <meshPhysicalMaterial
-            color="#9fa6ad"
-            metalness={0.98}
-            roughness={0.16}
-            clearcoat={0.75}
-            clearcoatRoughness={0.12}
-            reflectivity={0.95}
-            envMapIntensity={1.4}
-          />
+          {isCompactViewport ? (
+            <meshStandardMaterial
+              color="#a6adb5"
+              metalness={0.98}
+              roughness={0.14}
+              envMapIntensity={1.5}
+            />
+          ) : (
+            <meshPhysicalMaterial
+              color="#9fa6ad"
+              metalness={0.98}
+              roughness={0.16}
+              clearcoat={0.75}
+              clearcoatRoughness={0.12}
+              reflectivity={0.95}
+              envMapIntensity={1.4}
+            />
+          )}
         </mesh>
       </group>
     </group>

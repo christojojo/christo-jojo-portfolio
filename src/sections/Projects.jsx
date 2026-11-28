@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { ArrowUpRight, Lock } from 'lucide-react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 
 const PROJECTS = [
   {
@@ -217,11 +218,12 @@ function ProjectArtboard({ project }) {
 
 export default function Projects() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -420,7 +422,7 @@ export default function Projects() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (

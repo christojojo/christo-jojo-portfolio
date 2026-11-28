@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 
 const SERVICES = [
   {
@@ -105,11 +106,12 @@ function ServiceGeometricVisual({ type }) {
 
 export default function Services() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -295,7 +297,7 @@ export default function Services() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (
@@ -384,7 +386,7 @@ export default function Services() {
                 >
                   <span
                     data-srv-stagger
-                    className="font-display text-[clamp(2.75rem,4.5vw,4rem)] leading-none font-bold tracking-[-0.04em] text-white/15 transition-colors duration-500 group-hover:text-accent/85"
+                    className="font-display text-[clamp(2.75rem,4.5vw,4rem)] leading-none font-bold tracking-[-0.04em] text-white/35 transition-colors duration-500 group-hover:text-accent/85"
                   >
                     {service.number}
                   </span>

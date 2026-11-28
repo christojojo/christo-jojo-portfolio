@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 
 const RESPONSIBILITIES = [
   'Building responsive user interfaces.',
@@ -36,11 +37,12 @@ const PROJECT_EXPOSURE = [
 
 export default function Experience() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -224,7 +226,7 @@ export default function Experience() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (

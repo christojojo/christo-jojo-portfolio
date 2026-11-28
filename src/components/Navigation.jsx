@@ -16,10 +16,26 @@ export default function Navigation() {
 
   useEffect(() => {
     let rafId = null
+    let sectionCache = null
+
+    const getSections = () => {
+      if (!sectionCache) {
+        sectionCache = NAV_LINKS.map((link) => ({
+          href: link.href,
+          el: document.querySelector(link.href),
+        }))
+      }
+      return sectionCache
+    }
 
     const updateActiveSection = () => {
       rafId = null
       const scrollY = window.scrollY
+      if (scrollY <= 12) {
+        setActiveHref(null)
+        return
+      }
+
       const viewportHeight = window.innerHeight
       const docHeight = document.documentElement.scrollHeight
 
@@ -31,11 +47,10 @@ export default function Navigation() {
       const activationThreshold = Math.min(viewportHeight * 0.35, 280)
       let current = null
 
-      for (const link of NAV_LINKS) {
-        const sectionEl = document.querySelector(link.href)
-        if (!sectionEl) continue
-        if (sectionEl.getBoundingClientRect().top <= activationThreshold) {
-          current = link.href
+      for (const { href, el } of getSections()) {
+        if (!el) continue
+        if (el.getBoundingClientRect().top <= activationThreshold) {
+          current = href
         }
       }
 
@@ -47,7 +62,7 @@ export default function Navigation() {
       rafId = window.requestAnimationFrame(updateActiveSection)
     }
 
-    updateActiveSection()
+    handleScrollOrResize()
     window.addEventListener('scroll', handleScrollOrResize, { passive: true })
     window.addEventListener('resize', handleScrollOrResize, { passive: true })
 

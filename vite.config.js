@@ -11,7 +11,7 @@ export default defineConfig({
         deps.filter(
           (dep) =>
             !dep.includes('three-core') &&
-            !dep.includes('r3f-drei') &&
+            !dep.includes('r3f-vendor') &&
             !dep.includes('HeroScene'),
         ),
     },
@@ -25,8 +25,8 @@ export default defineConfig({
               priority: 30,
             },
             {
-              name: 'r3f-drei',
-              test: /[\\/]node_modules[\\/](@react-three|three-stdlib|maath|suspend-react|react-use-measure|its-fine|zustand)[\\/]/,
+              name: 'r3f-vendor',
+              test: /[\\/]node_modules[\\/](@react-three|react-reconciler|react-use-measure|its-fine|zustand|scheduler)[\\/]/,
               priority: 25,
             },
             {

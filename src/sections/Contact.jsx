@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { ArrowUp, ArrowUpRight, Download } from 'lucide-react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 
 const CV_PATH = `${import.meta.env.BASE_URL}cv/ChristoJojo.pdf`
 
@@ -18,12 +19,13 @@ const SOCIAL_LINKS = [
 
 export default function Contact() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
   const currentYear = new Date().getFullYear()
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -189,7 +191,7 @@ export default function Contact() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (

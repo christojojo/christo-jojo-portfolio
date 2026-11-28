@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import { gsap, ScrollTrigger, SplitText } from '../animations/gsapConfig.js'
+import { useDeferredSectionMotion } from '../animations/useDeferredSectionMotion.js'
 
 const CAPABILITY_CATEGORIES = [
   {
@@ -100,11 +101,12 @@ function CategoryMotif({ type }) {
 
 export default function Capabilities() {
   const sectionRef = useRef(null)
+  const sectionReady = useDeferredSectionMotion(sectionRef)
 
   useGSAP(
     () => {
       const section = sectionRef.current
-      if (!section) return
+      if (!section || !sectionReady) return
 
       const mm = gsap.matchMedia()
 
@@ -307,7 +309,7 @@ export default function Capabilities() {
         mm.revert()
       }
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [sectionReady] },
   )
 
   return (
@@ -384,7 +386,7 @@ export default function Capabilities() {
               {/* Category header with oversized numeral & distinctive motif */}
               <div className="mb-8 flex items-start justify-between gap-4">
                 <div data-cap-head>
-                  <span className="block font-display text-[clamp(2.5rem,4vw,3.5rem)] leading-none font-bold tracking-[-0.04em] text-white/15 transition-colors duration-500 group-hover:text-accent/80">
+                  <span className="block font-display text-[clamp(2.5rem,4vw,3.5rem)] leading-none font-bold tracking-[-0.04em] text-white/35 transition-colors duration-500 group-hover:text-accent/80">
                     {category.number}
                   </span>
                   <h3 className="mt-4 font-display text-lg font-bold tracking-[0.04em] text-foreground uppercase sm:text-xl">
@@ -420,7 +422,7 @@ export default function Capabilities() {
 
                     <span
                       aria-hidden="true"
-                      className="font-display text-[10px] tracking-[0.12em] text-muted/70 transition-colors duration-200 group-hover/tech:text-accent"
+                      className="font-display text-[10px] tracking-[0.12em] text-muted/85 transition-colors duration-200 group-hover/tech:text-accent"
                     >
                       {category.number}.{idx + 1}
                     </span>
