@@ -162,11 +162,12 @@ const STUDIO_LIGHTS = [
   },
 ]
 
-function StudioEnvironment({ resolution = 256 }) {
+function StudioEnvironment({ resolution = 256, contextGeneration = 0 }) {
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
 
   const envRT = useMemo(() => {
+    void contextGeneration
     const virtualScene = new THREE.Scene()
     virtualScene.background = new THREE.Color('#090909')
 
@@ -209,7 +210,7 @@ function StudioEnvironment({ resolution = 256 }) {
     pmrem.dispose()
 
     return target
-  }, [gl, resolution])
+  }, [gl, resolution, contextGeneration])
 
   useEffect(() => {
     invalidate()
@@ -230,60 +231,33 @@ function SceneFrameController({ active, isCompactViewport }) {
       return
     }
 
-    const frameIntervalMs = isCompactViewport ? 36 : 22
+    // Desktop runs native frameloop="always" while active; mobile runs a continuous paced loop (~30fps)
+    // whenever visible and page-active so the floating sculpture never stops mid-view.
+    if (!isCompactViewport) {
+      invalidate()
+      return
+    }
+
+    const frameIntervalMs = 33
     let rafId = null
     let lastDrawTime = 0
-    let activeUntil = 0
     let running = true
 
-    const scheduleBurst = (durationMs) => {
+    const tick = (ts) => {
       if (!running) return
-      const now = performance.now()
-      activeUntil = Math.max(activeUntil, now + durationMs)
-      if (rafId !== null) return
-
-      const tick = (ts) => {
-        if (!running) return
-        if (ts >= activeUntil) {
-          rafId = null
-          return
-        }
-        if (ts - lastDrawTime >= frameIntervalMs) {
-          lastDrawTime = ts
-          invalidate()
-        }
-        rafId = window.requestAnimationFrame(tick)
-      }
-
-      if (now - lastDrawTime >= frameIntervalMs) {
-        lastDrawTime = now
+      if (lastDrawTime === 0 || ts - lastDrawTime >= frameIntervalMs) {
+        lastDrawTime = ts
         invalidate()
       }
       rafId = window.requestAnimationFrame(tick)
     }
 
-    const onPointerMove = () => scheduleBurst(900)
-    const onScrollOrTouch = () => scheduleBurst(750)
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('scroll', onScrollOrTouch, { passive: true })
-    window.addEventListener('touchstart', onScrollOrTouch, { passive: true })
-
-    // Brief yield after Canvas mount so Hero hydration and paint settle, then run entrance sweep cleanly and stop idle loop
-    const startTimer = window.setTimeout(
-      () => {
-        scheduleBurst(isCompactViewport ? 850 : 1450)
-      },
-      isCompactViewport ? 220 : 80,
-    )
+    invalidate()
+    rafId = window.requestAnimationFrame(tick)
 
     return () => {
       running = false
-      window.clearTimeout(startTimer)
       if (rafId !== null) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('scroll', onScrollOrTouch)
-      window.removeEventListener('touchstart', onScrollOrTouch)
     }
   }, [active, isCompactViewport, invalidate])
 
@@ -295,6 +269,7 @@ export default function HeroScene({ scrollProgressRef }) {
   const pointerRef = useRef({ x: 0, y: 0 })
 
   const [contextLost, setContextLost] = useState(false)
+  const [contextGeneration, setContextGeneration] = useState(0)
   const [reducedMotion, setReducedMotion] = useState(getInitialReducedMotion)
   const [isCompactViewport, setIsCompactViewport] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768,
@@ -413,13 +388,13 @@ export default function HeroScene({ scrollProgressRef }) {
           <SculptureFallback />
         ) : null}
         <Canvas
-          frameloop="demand"
-          dpr={isCompactViewport ? [1, 1.75] : [1, 1.6]}
+          frameloop={!isCompactViewport && isLoopActive ? 'always' : 'demand'}
+          dpr={isCompactViewport ? [1, 1.25] : [1, 1.6]}
           camera={{ position: [0, 0, 4.15], fov: 36, near: 0.1, far: 30 }}
           gl={{
             antialias: true,
             alpha: true,
-            powerPreference: 'high-performance',
+            powerPreference: isCompactViewport ? 'default' : 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.2,
           }}
@@ -436,7 +411,10 @@ export default function HeroScene({ scrollProgressRef }) {
         >
           <WebGLContextGuard
             onContextLost={() => setContextLost(true)}
-            onContextRestored={() => setContextLost(false)}
+            onContextRestored={() => {
+              setContextLost(false)
+              setContextGeneration((gen) => gen + 1)
+            }}
           />
           <SceneFrameController
             active={isLoopActive}
@@ -457,7 +435,10 @@ export default function HeroScene({ scrollProgressRef }) {
             color="#b6ff48"
           />
 
-          <StudioEnvironment resolution={isCompactViewport ? 192 : 256} />
+          <StudioEnvironment
+            resolution={isCompactViewport ? 128 : 256}
+            contextGeneration={contextGeneration}
+          />
           <AbstractSculpture
             pointerRef={pointerRef}
             scrollProgressRef={scrollProgressRef}
