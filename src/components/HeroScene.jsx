@@ -389,7 +389,7 @@ export default function HeroScene({ scrollProgressRef }) {
         ) : null}
         <Canvas
           frameloop={!isCompactViewport && isLoopActive ? 'always' : 'demand'}
-          dpr={isCompactViewport ? [1, 1.25] : [1, 1.6]}
+          dpr={isCompactViewport ? [1, 1.75] : [1, 1.6]}
           camera={{ position: [0, 0, 4.15], fov: 36, near: 0.1, far: 30 }}
           gl={{
             antialias: true,
@@ -436,7 +436,7 @@ export default function HeroScene({ scrollProgressRef }) {
           />
 
           <StudioEnvironment
-            resolution={isCompactViewport ? 128 : 256}
+            resolution={256}
             contextGeneration={contextGeneration}
           />
           <AbstractSculpture
